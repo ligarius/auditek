@@ -1,0 +1,115 @@
+# Laboratorio auditek — SOLO LOOPBACK (127.0.0.0/8). No exponer a la red.
+# Core ~1 GB RAM. Perfil "optional": apps pesadas / fases futuras del agent.
+# Levantar: lab/up.sh   ·   Bajar: lab/down.sh
+name: auditek-lab
+
+services:
+  # --- apps reales (127.0.0.1) ---
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    ports: ["127.0.0.1:3000:3000"]
+
+  dvwa:
+    image: vulnerables/web-dvwa:latest
+    ports: ["127.0.0.1:8081:80"]
+
+  testtarget:
+    image: alpine:3
+    volumes: ["./bin:/lab:ro"]
+    command: ["/lab/testtarget", "-addr", ":8080"]
+    ports: ["127.0.0.1:8080:8080"]
+
+  apache-vuln:
+    build: ./apache-vuln
+    ports: ["127.0.0.1:8082:80"]
+
+  # Si el host ya tiene un redis sin auth en 6379 (p.ej. servicio WSL), ese
+  # sirve al lab y este queda apagado. Sin redis host: --profile container-redis.
+  redis:
+    image: redis:7-alpine
+    profiles: ["container-redis"]
+    ports: ["127.0.0.1:6379:6379"]
+
+  memcached:
+    image: memcached:1.6-alpine
+    ports: ["127.0.0.1:11211:11211"]
+
+  mongo:
+    image: mongo:6
+    ports: ["127.0.0.1:27017:27017"]
+
+  gitea:
+    image: gitea/gitea:1.22-rootless
+    ports: ["127.0.0.1:3001:3000"]
+
+  mock-llm:
+    image: alpine:3
+    volumes: ["./bin:/lab:ro"]
+    # -autonomous=true: emite declaraciones (opcionales en supervisado,
+    # obligatorias en autónomo). El tour supervisado completo va por --dry-run.
+    command: ["/lab/mock-llm", "-addr", ":8000", "-seed", "http://127.0.0.1:8080", "-scenario", "lab", "-autonomous"]
+    ports: ["127.0.0.1:8000:8000"]
+
+  # --- infra de hosts internos (puertos privilegiados containerizados) ---
+  infra-ssh:
+    image: alpine:3
+    volumes: ["./bin:/lab:ro"]
+    command: ["/lab/infra", "-bind", "0.0.0.0", "-mode", "ssh"]
+    ports: ["127.0.0.2:22:22"]
+
+  # Windows ocupa el puerto 445 (SMB) y Docker Desktop no puede reenviarlo →
+  # en WSL estos dos hosts corren NATIVOS (lab/up.sh los arranca si el bind es
+  # posible; requiere sudo sysctl -w net.ipv4.ip_unprivileged_port_start=0).
+  # En Linux nativo sin ese conflicto: --profile container-infra.
+  infra-windows:
+    image: alpine:3
+    profiles: ["container-infra"]
+    volumes: ["./bin:/lab:ro"]
+    command: ["/lab/infra", "-bind", "0.0.0.0", "-mode", "windows"]
+    ports:
+      - "127.0.0.3:445:445"
+      - "127.0.0.3:3389:3389"
+      - "127.0.0.3:5985:5985"
+      - "127.0.0.3:6200:6200"
+
+  infra-dc:
+    image: alpine:3
+    profiles: ["container-infra"]
+    volumes: ["./bin:/lab:ro"]
+    command: ["/lab/infra", "-bind", "0.0.0.0", "-mode", "dc"]
+    ports:
+      - "127.0.0.4:88:88"
+      - "127.0.0.4:389:389"
+      - "127.0.0.4:3268:3268"
+      - "127.0.0.4:445:445"
+
+  infra-mail:
+    image: alpine:3
+    volumes: ["./bin:/lab:ro"]
+    command: ["/lab/infra", "-bind", "0.0.0.0", "-mode", "mail"]
+    ports:
+      - "127.0.0.5:21:21"
+      - "127.0.0.5:25:25"
+
+  # --- perfil optional: RAM alta y/o fases futuras (POST/auth) ---
+  vampi:
+    image: erev0s/vampi:latest
+    profiles: ["optional"]
+    ports: ["127.0.0.1:5000:5000"]
+
+  elasticsearch:
+    image: elasticsearch:7.17.22
+    profiles: ["optional"]
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms256m -Xmx256m
+    ports: ["127.0.0.1:9200:9200"]
+
+  localstack:
+    image: localstack/localstack:3
+    profiles: ["optional"]
+    ports: ["127.0.0.1:4566:4566"]
+
+  # crapi (OWASP crAPI): stack multi-container (~1.5 GB). Requiere verificar
+  # tags y compose propio del proyecto; pendiente como fase futura (POST/auth).

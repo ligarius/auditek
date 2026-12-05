@@ -1,0 +1,6 @@
+# Scope del laboratorio local auditek. NUNCA usar contra targets reales:
+# firma el tuyo con el propietario del sistema antes de cualquier evaluación.
+authorized_by: "auditek-lab (loopback local)"
+date_signed: "2026-12-04"
+targets:
+  - ip_range: "127.0.0.0/8"
