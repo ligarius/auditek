@@ -39,12 +39,13 @@ func Open() (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(home, ".auditek")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	return OpenAt(filepath.Join(home, ".auditek", "auditek.db"))
+}
+
+func OpenAt(path string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-
-	path := filepath.Join(dir, "auditek.db")
 	db, err := sql.Open("sqlite3", path)
 	if err != nil {
 		return nil, err
@@ -95,14 +96,34 @@ func (s *Store) SaveScan(scan Scan) error {
 	return err
 }
 
+func (s *Store) GetScan(id string) (Scan, bool, error) {
+	var sc Scan
+	err := s.db.QueryRow(`SELECT id, type, target, started_at, stealth FROM scans WHERE id = ?`, id).
+		Scan(&sc.ID, &sc.Type, &sc.Target, &sc.StartedAt, &sc.Stealth)
+	if err == sql.ErrNoRows {
+		return Scan{}, false, nil
+	}
+	if err != nil {
+		return Scan{}, false, err
+	}
+	return sc, true, nil
+}
+
 func (s *Store) SaveFindings(scanID string, fs []Finding) error {
+	_, err := s.SaveFindingsWithIDs(scanID, fs)
+	return err
+}
+
+// SaveFindingsWithIDs devuelve los IDs insertados en el mismo orden que fs,
+// para poder vincular cada finding con su evidencia (p.ej. tool_calls del agente).
+func (s *Store) SaveFindingsWithIDs(scanID string, fs []Finding) ([]int64, error) {
 	if len(fs) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	tx, err := s.db.Begin()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	stmt, err := tx.Prepare(
@@ -111,19 +132,29 @@ func (s *Store) SaveFindings(scanID string, fs []Finding) error {
 	)
 	if err != nil {
 		tx.Rollback()
-		return err
+		return nil, err
 	}
 	defer stmt.Close()
 
+	ids := make([]int64, 0, len(fs))
 	for _, f := range fs {
-		_, err := stmt.Exec(scanID, f.RuleID, f.RuleName, f.Target, f.Severity, f.CVE, f.Impact, f.Evidence, f.Timestamp)
+		res, err := stmt.Exec(scanID, f.RuleID, f.RuleName, f.Target, f.Severity, f.CVE, f.Impact, f.Evidence, f.Timestamp)
 		if err != nil {
 			tx.Rollback()
-			return err
+			return nil, err
 		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			tx.Rollback()
+			return nil, err
+		}
+		ids = append(ids, id)
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 func (s *Store) GetFindingsByScan(scanID string) ([]Finding, error) {

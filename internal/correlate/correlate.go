@@ -110,6 +110,17 @@ var pathRules = []PathRule{
 			"No es solo exposición teórica: hay evidencia de que el material es accionable.",
 	},
 	{
+		ID:   "path-traversal-detected-and-confirmed",
+		Name: "Path traversal detectado + lectura fuera del docroot demostrada",
+		RequireAnyGroups: [][]string{
+			{"CVE-2021-41773", "CVE-2021-42013"},
+			{"traversal-confirmed"},
+		},
+		Severity: "critical",
+		Narrative: "Se detectó una versión vulnerable a path traversal (%s) y se demostró la lectura de archivos fuera del directorio web (%s). " +
+			"Explotabilidad confirmada con evidencia: un atacante puede leer configuración y credenciales del servidor.",
+	},
+	{
 		ID:   "path-ssh-key-to-lateral",
 		Name: "Escalada posible: clave SSH privada expuesta -> acceso directo -> pivote",
 		RequireAnyGroups: [][]string{

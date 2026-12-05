@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +32,9 @@ type HTTPScanner struct {
 	// OSV activa la consulta a osv.dev para dependencias encontradas en
 	// manifiestos expuestos (opt-in por --osv, porque contacta un tercero).
 	OSV bool
+	// Quiet silencia el progreso a stdout (lo usa la capa agent, que imprime
+	// su propio ui). Default false = comportamiento clásico de auditek scan.
+	Quiet bool
 }
 
 func NewHTTPScanner(rules []Rule, delayMs int, headers map[string]string) *HTTPScanner {
@@ -58,12 +62,16 @@ func NewHTTPScanner(rules []Rule, delayMs int, headers map[string]string) *HTTPS
 func (s *HTTPScanner) Scan(baseURL string) []Finding {
 	var findings []Finding
 
-	fmt.Printf("\n🔍 Iniciando escaneo de: %s\n", baseURL)
-	fmt.Printf("   Reglas a aplicar: %d\n", len(s.Rules))
-	fmt.Println("   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+	if !s.Quiet {
+		fmt.Printf("\n🔍 Iniciando escaneo de: %s\n", baseURL)
+		fmt.Printf("   Reglas a aplicar: %d\n", len(s.Rules))
+		fmt.Println("   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+	}
 
 	// Fase 1: Verificación de TLS y certificado
-	fmt.Print("   [1/3] Verificando TLS y certificado...")
+	if !s.Quiet {
+		fmt.Print("   [1/3] Verificando TLS y certificado...")
+	}
 	if resp, err := s.doRequest("GET", baseURL); err == nil {
 		// Solo procesar si NO es un redirect (3xx)
 		if !isRedirect(resp.StatusCode) {
@@ -162,9 +170,13 @@ func (s *HTTPScanner) Scan(baseURL string) []Finding {
 			}
 		}
 
-		fmt.Printf(" ✓ (%d hallazgos)\n", len(findings))
+		if !s.Quiet {
+			fmt.Printf(" ✓ (%d hallazgos)\n", len(findings))
+		}
 	} else {
-		fmt.Println(" ✗ (no se pudo conectar)")
+		if !s.Quiet {
+			fmt.Println(" ✗ (no se pudo conectar)")
+		}
 	}
 
 	// Detección de catch-all / soft-404: muchos sitios (SPAs, algunos WAFs)
@@ -172,12 +184,14 @@ func (s *HTTPScanner) Scan(baseURL string) []Finding {
 	// reglas que asumen "si responde 200, el recurso existe" (.env, /login,
 	// backups, etc.) disparan falsos positivos en masa.
 	catchAll, catchAllSig := s.detectCatchAll(baseURL)
-	if catchAll {
+	if catchAll && !s.Quiet {
 		fmt.Println("   [i] catch-all/soft-404 detectado: se descartan coincidencias que devuelven la página genérica")
 	}
 
 	// Fase 2: Escaneo de reglas HTTP
-	fmt.Printf("   [2/3] Aplicando %d reglas de seguridad...\n", len(s.Rules))
+	if !s.Quiet {
+		fmt.Printf("   [2/3] Aplicando %d reglas de seguridad...\n", len(s.Rules))
+	}
 	rulesProcessed := 0
 	httpRuleCount := 0
 	for _, rule := range s.Rules {
@@ -194,7 +208,7 @@ func (s *HTTPScanner) Scan(baseURL string) []Finding {
 
 		rulesProcessed++
 		// Mostrar progreso cada 5 reglas o al final
-		if rulesProcessed%5 == 0 || rulesProcessed == httpRuleCount {
+		if !s.Quiet && (rulesProcessed%5 == 0 || rulesProcessed == httpRuleCount) {
 			fmt.Printf("        Procesadas %d/%d reglas...\r", rulesProcessed, httpRuleCount)
 		}
 
@@ -248,17 +262,21 @@ func (s *HTTPScanner) Scan(baseURL string) []Finding {
 						CVE:       rule.Info.CVE,
 						Impact:    rule.Info.Impact,
 						Timestamp: time.Now(),
-						Evidence:  truncate(resp.Body, 200),
+						Evidence:  evidenceWithHosts(rule.Info.Tags, resp.Body),
 					})
 				}
 			}
 		}
 	}
-	fmt.Printf("        Procesadas %d/%d reglas... ✓\n", httpRuleCount, httpRuleCount)
+	if !s.Quiet {
+		fmt.Printf("        Procesadas %d/%d reglas... ✓\n", httpRuleCount, httpRuleCount)
+	}
 
 	// Fase 3: Finalizar (el resumen por severidad y el total se imprimen en
 	// displayFindings, ya sobre el set final incluyendo correlación)
-	fmt.Println("   [3/3] Finalizando...")
+	if !s.Quiet {
+		fmt.Println("   [3/3] Finalizando...")
+	}
 
 	return findings
 }
@@ -472,4 +490,31 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n] + "..."
+}
+
+var privateIPRe = regexp.MustCompile(`\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b`)
+
+// evidenceWithHosts trunca el cuerpo para evidencia pero preserva las IPs
+// privadas extraídas del cuerpo COMPLETO: en configuración expuesta son
+// indicadores de movimiento lateral que el cap de 200 chars puede cortar.
+// Solo aplica a reglas exposure/secrets para no inflar el resto.
+func evidenceWithHosts(tags []string, body string) string {
+	ev := truncate(body, 200)
+	for _, t := range tags {
+		if t == "exposure" || t == "secrets" {
+			seen := map[string]bool{}
+			var hosts []string
+			for _, ip := range privateIPRe.FindAllString(body, -1) {
+				if !seen[ip] && len(hosts) < 8 {
+					seen[ip] = true
+					hosts = append(hosts, ip)
+				}
+			}
+			if len(hosts) > 0 {
+				ev += " | hosts internos: " + strings.Join(hosts, ", ")
+			}
+			break
+		}
+	}
+	return ev
 }

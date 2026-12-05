@@ -3,6 +3,7 @@ package report
 import (
 	"encoding/json"
 
+	"auditek/internal/classify"
 	"auditek/internal/findings"
 )
 
@@ -101,7 +102,10 @@ func BuildSARIF(scanID, target string, fs []findings.Finding) ([]byte, error) {
 		if f.Impact != "" {
 			msg += " — " + f.Impact
 		}
-		props := map[string]string{"severity": f.Severity}
+		props := map[string]string{"severity": f.Severity, "status": "detected"}
+		if classify.IsConfirmed(f.RuleID) {
+			props["status"] = "confirmed"
+		}
 		if f.CVE != "" {
 			props["cve"] = f.CVE
 		}

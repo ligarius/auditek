@@ -44,6 +44,7 @@ const htmlTemplate = `
   .finding.info { border-color: #9ca3af; }
   .finding h3 { margin: 0 0 6px 0; font-size: 15px; }
   .finding .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; color: #fff; margin-right: 8px; }
+  .finding .badge.confirmed { background: #15803d; }
   .finding .domain-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; background: #e5e7eb; color: #374151; margin-right: 8px; }
   .section-title .phase-count { color: #9ca3af; font-size: 15px; font-weight: normal; }
   .finding .target { color: #444; font-size: 13px; font-family: monospace; }
@@ -107,6 +108,7 @@ const htmlTemplate = `
   {{range .Findings}}
   <div class="finding {{.Severity}}">
     <span class="badge {{.Severity}}">{{.SeverityLabel}}</span>
+    {{if .Confirmed}}<span class="badge confirmed">CONFIRMADO</span>{{end}}
     <span class="domain-tag">{{.Domain}}</span>
     <h3>{{.RuleName}}</h3>
     <div class="target">{{.Target}}</div>

@@ -1,0 +1,7 @@
+# Scope de ejemplo para la demo local del agente (testtarget en 127.0.0.1).
+# NUNCA uses este archivo contra targets reales: firma el tuyo con el
+# propietario del sistema antes de cualquier evaluación.
+authorized_by: "demo-local (testtarget)"
+date_signed: "2026-12-01"
+targets:
+  - ip_range: "127.0.0.0/8"

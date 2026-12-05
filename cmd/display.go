@@ -57,7 +57,11 @@ func displayFindings(fs []findings.Finding) {
 
 	for _, sev := range severityDisplayOrder {
 		for _, f := range bySeverity[sev] {
-			fmt.Printf("  %s %s  %s %s\n", ui.SeverityDot(sev), ui.SeverityBadge(sev), ui.Gray("["+classify.Domain(f.RuleID)+"]"), ui.Bold(f.RuleName))
+			confirmed := ""
+			if classify.IsConfirmed(f.RuleID) {
+				confirmed = " " + ui.Green("CONFIRMADO")
+			}
+			fmt.Printf("  %s %s  %s %s%s\n", ui.SeverityDot(sev), ui.SeverityBadge(sev), ui.Gray("["+classify.Domain(f.RuleID)+"]"), ui.Bold(f.RuleName), confirmed)
 			fmt.Printf("       %s %s\n", ui.Gray("target"), f.Target)
 			if f.CVE != "" {
 				fmt.Printf("       %s    %s\n", ui.Gray("cve"), ui.Yellow(f.CVE))

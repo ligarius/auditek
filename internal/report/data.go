@@ -23,6 +23,7 @@ type FindingView struct {
 	Domain        string
 	Impact        string
 	Evidence      string
+	Confirmed     bool
 }
 
 // PhaseGroup agrupa hallazgos por fase de la kill-chain para el reporte HTML.
@@ -73,6 +74,7 @@ func BuildReportData(scanID, target string, fs []findings.Finding, brandContact 
 			Domain:        domain,
 			Impact:        f.Impact,
 			Evidence:      f.Evidence,
+			Confirmed:     classify.IsConfirmed(f.RuleID),
 		})
 	}
 
