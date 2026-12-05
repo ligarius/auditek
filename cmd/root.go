@@ -23,6 +23,8 @@ func Execute() {
 		err = runUpdateDBCmd(os.Args[2:])
 	case "import":
 		err = runImportCmd(os.Args[2:])
+	case "agent":
+		err = runAgentCmd(os.Args[2:])
 	case "-h", "--help", "help":
 		printUsage()
 		return
@@ -48,6 +50,21 @@ Uso:
   auditek report <scan-id> [flags]
   auditek update-db [--product <nombre>]
   auditek import <archivo.json> [--target <target>]
+  auditek agent --goal "<objetivo>" --scope scope.yaml [--target <url>] [flags]
+
+Flags de agent:
+  --goal <texto>   objetivo en lenguaje natural (obligatorio)
+  --scope <file>   scope.yaml firmado (obligatorio siempre)
+  --target <url>   target seed; default: primer target del scope
+  --base-url <url> --api-key <key> --model <m> --worker-model <m>
+                   endpoint OpenAI-compatible (o env AUDITEK_LLM_* / ~/.auditek/agent.json)
+  --dry-run        LLM simulado; tools, scope y gates reales (demo sin API key)
+  --resume <id>    reanuda una sesión persistida (goal/scope/target se derivan de ella)
+  --list-sessions  lista las sesiones persistidas en ~/.auditek y sale
+  --gate-recon     pide aprobación también para recon (intrusive siempre la pide)
+  --max-turns 12 --worker-steps 4 --max-tokens 200000 --max-tool-calls 60 --timeout 30m
+  --delay <ms> --rules <dir> --yes --internal-yes --export <fmt> -v|-vv|-vvv
+  (ver docs/AGENT.md)
 
 Flags de scan:
   --stealth        modo evasión (requiere --scope y auth)

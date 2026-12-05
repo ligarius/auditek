@@ -43,6 +43,7 @@ var exploitConfirmed = map[string]bool{
 	"secrets-validated":          true,
 	"lateral-movement-confirmed": true,
 	"ad-credentials-valid":       true,
+	"traversal-confirmed":        true,
 }
 
 // Classify devuelve (dominio, fase) para un RuleID.
@@ -115,12 +116,16 @@ func exploitDomain(id string) string {
 	switch {
 	case id == "ad-credentials-valid" || strings.Contains(id, "lateral"):
 		return DomainAD
-	case strings.Contains(id, "secret"):
+	case strings.Contains(id, "secret") || strings.Contains(id, "traversal"):
 		return DomainWeb
 	default: // vsftpd, redis, etc.
 		return DomainNetwork
 	}
 }
+
+// IsConfirmed informa si un RuleID representa impacto demostrado (proof),
+// no una mera detección. Fuente de verdad del badge CONFIRMADO del reporte.
+func IsConfirmed(ruleID string) bool { return exploitConfirmed[strings.ToLower(ruleID)] }
 
 // Domain devuelve solo el dominio técnico.
 func Domain(ruleID string) string { d, _ := Classify(ruleID); return d }

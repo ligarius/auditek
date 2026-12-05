@@ -3,6 +3,7 @@ auditek
 auditek.exe
 *.o
 *.a
+lab/bin/
 
 # Base de datos local
 .auditek/

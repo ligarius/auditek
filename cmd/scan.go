@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,19 +117,8 @@ func validateStealthPrereqs(scopeFile, target string) error {
 	return nil
 }
 
-// hostOnly extrae el host (sin protocolo/puerto) para comparar contra scope.yaml,
-// que declara dominios bare. Si target no es una URL válida (ej. IP o CIDR de red),
-// lo devuelve tal cual.
 func hostOnly(target string) string {
-	t := target
-	if !strings.Contains(t, "://") {
-		t = "https://" + t
-	}
-	u, err := url.Parse(t)
-	if err != nil || u.Hostname() == "" {
-		return target
-	}
-	return u.Hostname()
+	return scope.HostOf(target)
 }
 
 // headerList implementa flag.Value para permitir --header repetido varias
@@ -154,6 +142,9 @@ var boolFlags = map[string]bool{
 	"--vvv": true, "-vvv": true,
 	"--ct": true, "-ct": true,
 	"--osv": true, "-osv": true,
+	"--dry-run": true, "-dry-run": true,
+	"--gate-recon": true, "-gate-recon": true,
+	"--list-sessions": true, "-list-sessions": true,
 }
 
 // reorderArgs mueve los flags (--x) al frente y deja los posicionales al final,

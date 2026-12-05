@@ -1,0 +1,15 @@
+{
+  "base_url": "https://api.openai.com/v1",
+  "api_key": "",
+  "planner_model": "gpt-4o-mini",
+  "worker_model": "",
+  "send_evidence": true,
+  "exec_tools": [
+    {
+      "name": "redis-unauth",
+      "path": "/ruta/a/auditek/exploits/redis-unauth/redis-unauth",
+      "args": ["{{target}}"],
+      "timeout_s": 300
+    }
+  ]
+}

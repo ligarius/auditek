@@ -3,12 +3,28 @@ package scope
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"strings"
 	"time"
 
 	yaml "github.com/goccy/go-yaml"
 )
+
+// HostOf extrae el host (sin protocolo/puerto) para comparar contra scope.yaml,
+// que declara dominios bare. Si target no es una URL válida (ej. IP o CIDR de
+// red), lo devuelve tal cual. Fuente única de normalización para CLI y tools.
+func HostOf(target string) string {
+	t := target
+	if !strings.Contains(t, "://") {
+		t = "https://" + t
+	}
+	u, err := url.Parse(t)
+	if err != nil || u.Hostname() == "" {
+		return target
+	}
+	return u.Hostname()
+}
 
 type Target struct {
 	Domain     string `yaml:"domain,omitempty"`
